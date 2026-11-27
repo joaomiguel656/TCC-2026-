@@ -1,10 +1,10 @@
 
 import escalacaoRepository from "./escalacao.repository.js";
 
-import usuarioRepository from "../usuarios/usuario.repository.js";
+import usuarioRepository from "../usuario/usuario.repository.js";
 import formacaoRepository from "../formacoes/formacao.repository.js";
-import giroRepository from "../giros/giro.repository.js";
-import escalacaoAtletaRepository from "../escalacao-atletas/escalacaoAtleta.repository.js";
+import giroRepository from "../giro/giro.repository.js";
+import escalacaoAtletaRepository from "../escalacao_atletas/escalacaoAtleta.repository.js";
 
 class EscalacaoService {
 

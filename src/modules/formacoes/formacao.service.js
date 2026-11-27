@@ -1,6 +1,6 @@
 
 import formacaoRepository from "./formacao.repository.js";
-import posicaoRepository from "../posicoes/posicao.repository.js";
+import posicaoRepository from "../posicao/posicao.repository.js";
 
 class FormacaoService {
 

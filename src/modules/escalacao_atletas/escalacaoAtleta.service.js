@@ -2,7 +2,7 @@
 import escalacaoAtletaRepository from "./escalacaoAtleta.repository.js";
 
 import escalacaoRepository from "../escalacoes/escalacao.repository.js";
-import giroRepository from "../giros/giro.repository.js";
+import giroRepository from "../giro/giro.repository.js";
 import posicaoRepository from "../posicao/posicao.repository.js";
 import formacaoRepository from "../formacoes/formacao.repository.js";
 

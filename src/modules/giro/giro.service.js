@@ -1,8 +1,8 @@
 import giroRepository from "./giro.repository.js";
 
 import escalacaoRepository from "../escalacoes/escalacao.repository.js";
-import timeRepository from "../times/time.repository.js";
-import escalacaoAtletaRepository from "../escalacao-atletas/escalacaoAtleta.repository.js";
+import timeRepository from "../time/time.repository.js";
+import escalacaoAtletaRepository from "../escalacao_atletas/escalacaoAtleta.repository.js";
 
 class GiroService {
 

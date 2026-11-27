@@ -1,6 +1,6 @@
 
 import atletaRepository from "./atleta.repository.js";
-import timeRepository from "../times/time.repository.js";
+import timeRepository from "../time/time.repository.js";
 
 class AtletaService {
 

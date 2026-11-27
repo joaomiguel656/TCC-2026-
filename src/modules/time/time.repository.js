@@ -1,7 +1,7 @@
 
 import { eq, and } from "drizzle-orm";
 import { db } from "../../config/database.js";
-import { time } from "../../db/schema/time.js";
+import { time } from "../../db/schema/time.schema.js";
 
 class TimeRepository {
 

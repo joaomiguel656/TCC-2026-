@@ -1,7 +1,7 @@
 
 import campeonatoRepository from "./campeonato.repository.js";
 
-import usuarioRepository from "../usuarios/usuario.repository.js";
+import usuarioRepository from "../usuario/usuario.repository.js";
 import escalacaoRepository from "../escalacoes/escalacao.repository.js";
 
 class CampeonatoService {
