@@ -3,21 +3,21 @@ import express from "express";
 import cors from "cors";
 
 // Importação das rotas
-import timeRoutes from "./src/modules/time/time.routes.js";
-import giroRoutes from "./src/modules/giro/giro.routes.js";
-import escalacaoRoutes from "./src/modules/escalacoes/escalacao.routes.js";
-import atletaRoutes from "./src/modules/atleta/atleta.routes.js";
-import escalacaoAtletaRoutes from "./src/modules/escalacao_atletas/escalacaoAtleta.routes.js";
-import posicaoRoutes from "./src/modules/posicao/posicao.routes.js";
-import usuarioRoutes from "./src/modules/usuario/usuario.routes.js";
-import formacaoRoutes from "./src/modules/formacoes/formacao.routes.js";
-import campeonatoRoutes from "./src/modules/campeonato/campeonato.routes.js";
+import timeRoutes from "./modules/time/time.routes.js";
+import giroRoutes from "./modules/giro/giro.routes.js";
+import escalacaoRoutes from "./modules/escalacoes/escalacao.routes.js";
+import atletaRoutes from "./modules/atleta/atleta.routes.js";
+import escalacaoAtletaRoutes from "./modules/escalacao_atletas/escalacaoAtleta.routes.js";
+import posicaoRoutes from "./modules/posicao/posicao.routes.js";
+import usuarioRoutes from "./modules/usuario/usuario.routes.js";
+import formacaoRoutes from "./modules/formacoes/formacao.routes.js";
+import campeonatoRoutes from "./modules/campeonato/campeonato.routes.js";
 
 // Criação da aplicação Express
 const app = express();
-
+const authorized = ["localhost:3000"]
 // Middlewares globais
-app.use(cors());
+app.use(cors({origin: authorized}));
 app.use(express.json());
 
 // Rota inicial
