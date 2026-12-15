@@ -1,8 +1,9 @@
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const env = require('../../config/env');
-const { ConflitoError, NaoAutorizadoError, NaoEncontradoError } = require('../../shared/errors');
-const repository = require('./auth.repository');
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+
+import env from '../../config/env.js';
+import { ConflitoError, NaoAutorizadoError, NaoEncontradoError } from '../../shared/errors.js';
+import repository from './auth.repository.js';
 
 function gerarToken(usuario) {
   return jwt.sign({ sub: String(usuario.id) }, env.jwtSecret, {
@@ -65,4 +66,4 @@ function verificarToken(token) {
   }
 }
 
-module.exports = { register, login, me, verificarToken };
+export default { register, login, me, verificarToken };

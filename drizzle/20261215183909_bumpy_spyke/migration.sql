@@ -1,0 +1,2 @@
+ALTER TABLE "giro" ADD CONSTRAINT "giro_anterior_unique" UNIQUE("giro_anterior_id");--> statement-breakpoint
+ALTER TABLE "formacao_posicao" DROP CONSTRAINT "formacao_posicao_quantidade_check", ADD CONSTRAINT "formacao_posicao_quantidade_check" CHECK ("quantidade" BETWEEN 1 AND 2);

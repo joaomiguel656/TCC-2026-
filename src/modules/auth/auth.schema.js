@@ -1,4 +1,4 @@
-const { z } = require('zod');
+import { z } from'zod';
 
 const registerSchema = z.object({
   nome: z.string().trim().min(2, 'O nome deve ter ao menos 2 caracteres').max(100),
@@ -14,4 +14,4 @@ const loginSchema = z.object({
   senha: z.string().min(1, 'Informe a senha'),
 });
 
-module.exports = { registerSchema, loginSchema };
+export default { registerSchema, loginSchema };

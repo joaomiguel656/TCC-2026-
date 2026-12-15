@@ -8,6 +8,8 @@ import {
   check
 } from "drizzle-orm/pg-core";
 
+import { atleta } from "./atleta.schema.js";
+
 import { sql } from "drizzle-orm";
 
 import { escalacao } from "./escalacao.schema.js";
@@ -24,6 +26,8 @@ export const escalacaoAtleta = pgTable(
     posicaoId: uuid("posicao_id").notNull(),
 
     giroId: uuid("giro_id").notNull(),
+
+    atletaId: uuid("atleta_id").notNull(),
 
     numeroVaga: integer("numero_vaga").notNull()
   },
@@ -59,6 +63,12 @@ export const escalacaoAtleta = pgTable(
       columns: [table.giroId],
       foreignColumns: [giro.id],
       name: "escalacao_atleta_giro_fk"
+    }),
+
+    foreignKey({
+      columns: [table.atletaId],
+      foreignColumns: [atleta.id],
+      name: "escalacao_atleta_atleta_fk"
     })
   ]
 );

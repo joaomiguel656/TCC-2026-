@@ -2,8 +2,21 @@
 import { eq, and } from "drizzle-orm";
 import { db } from "../../config/database.js";
 import { time } from "../../db/schema/time.schema.js";
+import { sql } from "drizzle-orm";
+
+
 
 class TimeRepository {
+
+  async findRandom() {
+    const result = await db
+      .select()
+      .from(time)
+      .orderBy(sql`random()`)
+      .limit(1);
+
+    return result[0] || null;
+  }
 
   async findAll() {
     return await db.select().from(time);

@@ -1,9 +1,19 @@
-import { eq, and, count } from "drizzle-orm";
+import { eq, and, count, max } from "drizzle-orm";
 
 import { db } from "../../config/database.js";
 import { giro } from "../../db/schema/giro.schema.js";
 
+
 class GiroRepository {
+
+  async findMaxNumero(escalacaoId) {
+    const result = await db
+      .select({ maior: max(giro.numero) })
+      .from(giro)
+      .where(eq(giro.escalacaoId, escalacaoId));
+
+    return result[0]?.maior ?? 0;
+  }
 
   // Buscar todos os giros
   async findAll() {

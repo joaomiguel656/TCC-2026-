@@ -1,10 +1,10 @@
-const db = require('../../config/database');
+import db from '../../config/database.js';
 
 const COLUNAS_PUBLICAS = 'id, nome, email, criado_em';
 
 async function criar({ nome, email, senhaHash }) {
   const { rows } = await db.query(
-    `INSERT INTO usuarios (nome, email, senha_hash)
+    `INSERT INTO usuario (nome, email, senha_hash)
      VALUES ($1, $2, $3)
      RETURNING ${COLUNAS_PUBLICAS}`,
     [nome, email, senhaHash]
@@ -16,7 +16,7 @@ async function criar({ nome, email, senhaHash }) {
 async function buscarPorEmail(email) {
   const { rows } = await db.query(
     `SELECT ${COLUNAS_PUBLICAS}, senha_hash
-     FROM usuarios
+     FROM usuario
      WHERE email = $1`,
     [email]
   );
@@ -31,4 +31,4 @@ async function buscarPorId(id) {
   return rows[0] || null;
 }
 
-module.exports = { criar, buscarPorEmail, buscarPorId };
+export default { criar, buscarPorEmail, buscarPorId };
