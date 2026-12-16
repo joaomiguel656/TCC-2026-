@@ -193,7 +193,11 @@ class EscalacaoService {
     }
 
     // Busca os jogadores registrados na escalação
-    const jogadores = await escalacaoAtletaRepository.findByEscalacao(id);
+    console.log("Iniciando consulta dos jogadores:", id);
+
+const jogadores = await escalacaoAtletaRepository.findByEscalacao(id);
+
+console.log("Consulta concluída. Jogadores encontrados:", jogadores.length);
 
     // A escalação precisa possuir exatamente 11 jogadores
     if (jogadores.length !== 11) {

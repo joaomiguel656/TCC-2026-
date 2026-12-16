@@ -31,4 +31,8 @@ async function buscarPorId(id) {
   return rows[0] || null;
 }
 
-export default sql;
+export default {
+  criar,
+  buscarPorEmail,
+  buscarPorId
+};
