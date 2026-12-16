@@ -1,10 +1,10 @@
-
 import escalacaoAtletaRepository from "./escalacaoAtleta.repository.js";
 
 import escalacaoRepository from "../escalacoes/escalacao.repository.js";
 import giroRepository from "../giro/giro.repository.js";
 import posicaoRepository from "../posicao/posicao.repository.js";
 import formacaoRepository from "../formacoes/formacao.repository.js";
+import atletaRepository from "../atleta/atleta.repository.js";
 
 class EscalacaoAtletaService {
 
@@ -65,11 +65,11 @@ class EscalacaoAtletaService {
       );
     }
 
-    const { escalacaoId, posicaoId, giroId } = dados;
+    const { escalacaoId, posicaoId, giroId, atletaId } = dados;
 
-    if (!escalacaoId || !posicaoId || !giroId) {
+    if (!escalacaoId || !posicaoId || !giroId || !atletaId) {
       throw Object.assign(
-        new Error("Escalação, posição e giro são obrigatórios."),
+        new Error("Escalação, posição, giro e atleta são obrigatórios."),
         { status: 400 }
       );
     }
@@ -116,6 +116,24 @@ class EscalacaoAtletaService {
     if (giro.escalacaoId !== escalacaoId) {
       throw Object.assign(
         new Error("Esse giro não pertence à escalação informada."),
+        { status: 400 }
+      );
+    }
+
+    // Verifica se o atleta existe
+    const atleta = await atletaRepository.findById(atletaId);
+
+    if (!atleta) {
+      throw Object.assign(
+        new Error("Atleta não encontrado."),
+        { status: 404 }
+      );
+    }
+
+    // O atleta precisa ser do time sorteado nesse giro
+    if (atleta.timeId !== giro.timeId) {
+      throw Object.assign(
+        new Error("Esse atleta não pertence ao time sorteado no giro."),
         { status: 400 }
       );
     }
@@ -196,6 +214,14 @@ class EscalacaoAtletaService {
       );
     }
 
+    // Impede o mesmo atleta duas vezes na mesma escalação
+    if (atletasNaEscalacao.some(item => item.atletaId === atletaId)) {
+      throw Object.assign(
+        new Error("Esse atleta já está na escalação."),
+        { status: 409 }
+      );
+    }
+
     // Busca as vagas já ocupadas nessa posição
     const registrosExistentes =
       await escalacaoAtletaRepository.findByEscalacaoEPosicao(
@@ -214,6 +240,7 @@ class EscalacaoAtletaService {
       escalacaoId,
       posicaoId,
       giroId,
+      atletaId,
       numeroVaga
     });
   }
