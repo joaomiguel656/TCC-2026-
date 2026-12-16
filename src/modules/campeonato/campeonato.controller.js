@@ -1,4 +1,3 @@
-
 import campeonatoService from "./campeonato.service.js";
 
 class CampeonatoController {
@@ -27,6 +26,22 @@ class CampeonatoController {
     }
   }
 
+  async getPorEscalacao(req, res, next) {
+    try {
+      const { escalacaoId } = req.params;
+
+      const chaveamento = await campeonatoService.getPorEscalacao(
+        escalacaoId,
+        req.usuario?.id
+      );
+
+      return res.status(200).json(chaveamento);
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async getParticipantes(req, res, next) {
     try {
       const { campeonatoId } = req.params;
@@ -35,6 +50,23 @@ class CampeonatoController {
         await campeonatoService.getParticipantes(campeonatoId);
 
       return res.status(200).json(participantes);
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async criarSolo(req, res, next) {
+    try {
+      const chaveamento = await campeonatoService.criarSolo(
+        req.body,
+        req.usuario?.id
+      );
+
+      return res.status(201).json({
+        mensagem: "Mata-mata iniciado com sucesso!",
+        ...chaveamento
+      });
 
     } catch (error) {
       next(error);
@@ -76,7 +108,10 @@ class CampeonatoController {
   async adicionarParticipante(req, res, next) {
     try {
       const participante =
-        await campeonatoService.adicionarParticipante(req.body);
+        await campeonatoService.adicionarParticipante(
+          req.body,
+          req.usuario?.id
+        );
 
       return res.status(201).json({
         mensagem: "Participante inscrito com sucesso!",
@@ -92,7 +127,7 @@ class CampeonatoController {
     try {
       const { id } = req.params;
 
-      await campeonatoService.removerParticipante(id);
+      await campeonatoService.removerParticipante(id, req.usuario?.id);
 
       return res.status(200).json({
         mensagem: "Participante removido com sucesso!"

@@ -42,6 +42,11 @@ export const escalacaoAtleta = pgTable(
       table.numeroVaga
     ),
 
+    unique("escalacao_atleta_atleta_unique").on(
+      table.escalacaoId,
+      table.atletaId
+    ),
+
     check(
       "escalacao_atleta_numero_vaga_check",
       sql`${table.numeroVaga} BETWEEN 1 AND 2`

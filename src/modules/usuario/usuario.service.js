@@ -1,15 +1,15 @@
-
 import bcrypt from "bcryptjs";
 
+import env from "../../config/env.js";
 import usuarioRepository from "./usuario.repository.js";
 
 class UsuarioService {
 
-  // Remove a senha antes de enviar os dados ao frontend
+  // Remove o hash da senha antes de enviar os dados ao frontend
   removerSenha(usuario) {
     if (!usuario) return null;
 
-    const { senha, ...dadosPublicos } = usuario;
+    const { senhaHash, senha_hash, senha, ...dadosPublicos } = usuario;
 
     return dadosPublicos;
   }
@@ -36,6 +36,13 @@ class UsuarioService {
   }
 
   async create(dados) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados do usuário inválidos."),
+        { status: 400 }
+      );
+    }
+
     const { nome, email, senha } = dados;
 
     // Validação do nome
@@ -46,9 +53,9 @@ class UsuarioService {
       );
     }
 
-    if (nome.trim().length > 100) {
+    if (nome.trim().length < 2 || nome.trim().length > 100) {
       throw Object.assign(
-        new Error("O nome deve possuir no máximo 100 caracteres."),
+        new Error("O nome deve possuir entre 2 e 100 caracteres."),
         { status: 400 }
       );
     }
@@ -75,9 +82,9 @@ class UsuarioService {
     }
 
     // Validação da senha
-    if (typeof senha !== "string" || senha.length < 8) {
+    if (typeof senha !== "string" || senha.length < 8 || senha.length > 72) {
       throw Object.assign(
-        new Error("A senha deve possuir pelo menos 8 caracteres."),
+        new Error("A senha deve possuir entre 8 e 72 caracteres."),
         { status: 400 }
       );
     }
@@ -94,18 +101,25 @@ class UsuarioService {
     }
 
     // Criptografa a senha
-    const senhaCriptografada = await bcrypt.hash(senha, 10);
+    const senhaHash = await bcrypt.hash(senha, env.bcryptRounds);
 
     const novoUsuario = await usuarioRepository.create({
       nome: nome.trim(),
       email: emailFormatado,
-      senha: senhaCriptografada
+      senhaHash
     });
 
     return this.removerSenha(novoUsuario);
   }
 
   async update(id, dados) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados de atualização inválidos."),
+        { status: 400 }
+      );
+    }
+
     const usuarioAtual = await usuarioRepository.findById(id);
 
     if (!usuarioAtual) {
@@ -121,11 +135,11 @@ class UsuarioService {
     if (dados.nome !== undefined) {
       if (
         typeof dados.nome !== "string" ||
-        !dados.nome.trim() ||
+        dados.nome.trim().length < 2 ||
         dados.nome.trim().length > 100
       ) {
         throw Object.assign(
-          new Error("Informe um nome válido de até 100 caracteres."),
+          new Error("Informe um nome válido de 2 a 100 caracteres."),
           { status: 400 }
         );
       }
@@ -172,15 +186,19 @@ class UsuarioService {
     if (dados.senha !== undefined) {
       if (
         typeof dados.senha !== "string" ||
-        dados.senha.length < 8
+        dados.senha.length < 8 ||
+        dados.senha.length > 72
       ) {
         throw Object.assign(
-          new Error("A senha deve possuir pelo menos 8 caracteres."),
+          new Error("A senha deve possuir entre 8 e 72 caracteres."),
           { status: 400 }
         );
       }
 
-      dadosAtualizados.senha = await bcrypt.hash(dados.senha, 10);
+      dadosAtualizados.senhaHash = await bcrypt.hash(
+        dados.senha,
+        env.bcryptRounds
+      );
     }
 
     if (Object.keys(dadosAtualizados).length === 0) {

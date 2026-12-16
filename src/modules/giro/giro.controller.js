@@ -18,7 +18,7 @@ class GiroController {
     try {
       const { id } = req.params;
 
-      const giro = await giroService.getById(id);
+      const giro = await giroService.getById(id, req.usuario?.id);
 
       return res.status(200).json(giro);
     } catch (error) {
@@ -31,7 +31,10 @@ class GiroController {
     try {
       const { escalacaoId } = req.params;
 
-      const giros = await giroService.getByEscalacao(escalacaoId);
+      const giros = await giroService.getByEscalacao(
+        escalacaoId,
+        req.usuario?.id
+      );
 
       return res.status(200).json(giros);
     } catch (error) {
@@ -42,7 +45,7 @@ class GiroController {
   // Registrar um novo giro
   async create(req, res, next) {
     try {
-      const novoGiro = await giroService.create(req.body);
+      const novoGiro = await giroService.create(req.body, req.usuario?.id);
 
       return res.status(201).json({
         mensagem: "Giro registrado com sucesso!",

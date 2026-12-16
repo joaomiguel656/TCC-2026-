@@ -4,6 +4,7 @@ export * from "./atleta.schema.js";
 export * from "./posicao.schema.js";
 export * from "./formacao.schema.js";
 export * from "./escalacao.schema.js";
+export * from "./escalacao-atleta.schema.js";
 export * from "./giro.schema.js";
 export * from "./campeonato.schema.js";
 export * from "./partida.schema.js";

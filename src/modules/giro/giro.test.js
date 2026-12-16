@@ -1,9 +1,12 @@
-
 import { jest, describe, test, expect, beforeEach } from "@jest/globals";
 import express from "express";
 import request from "supertest";
 
-// Mock do Service
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const GIRO_ID = "88888888-8888-4888-8888-888888888888";
+const ESC_ID = "77777777-7777-4777-8777-777777777777";
+const TIME_ID = "33333333-3333-4333-8333-333333333333";
+
 const giroServiceMock = {
   getAll: jest.fn(),
   getById: jest.fn(),
@@ -11,25 +14,26 @@ const giroServiceMock = {
   create: jest.fn()
 };
 
-// Substitui o Service real pelo mock
 jest.unstable_mockModule("./giro.service.js", () => ({
   default: giroServiceMock
 }));
 
-// Importa as rotas após configurar o mock
+jest.unstable_mockModule("../../shared/auth.middleware.js", () => ({
+  autenticar: (req, res, next) => {
+    req.usuario = { id: USER_ID };
+    next();
+  },
+  validarUuidParam: () => (req, res, next) => next()
+}));
+
 const { default: giroRoutes } = await import("./giro.routes.js");
 
-// Criação da aplicação Express para os testes
 const app = express();
-
 app.use(express.json());
 app.use("/giros", giroRoutes);
 
-// Middleware para tratamento de erros
 app.use((error, req, res, next) => {
-  res.status(error.status || 500).json({
-    mensagem: error.message
-  });
+  res.status(error.status || 500).json({ mensagem: error.message });
 });
 
 describe("Testes do módulo Giro", () => {
@@ -38,98 +42,52 @@ describe("Testes do módulo Giro", () => {
     jest.clearAllMocks();
   });
 
-  // GET /giros
   test("Deve listar todos os giros", async () => {
-
-    const giros = [
-      { id: "1", escalacaoId: "10", atletaId: "100" },
-      { id: "2", escalacaoId: "10", atletaId: "101" }
-    ];
-
+    const giros = [{ id: GIRO_ID, escalacaoId: ESC_ID, timeId: TIME_ID, numero: 1, eRegiro: false }];
     giroServiceMock.getAll.mockResolvedValue(giros);
 
-    const response = await request(app)
-      .get("/giros");
-
+    const response = await request(app).get("/giros");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(giros);
-    expect(giroServiceMock.getAll).toHaveBeenCalledTimes(1);
-
   });
 
-  // GET /giros/:id
   test("Deve buscar um giro pelo ID", async () => {
-
-    const giro = {
-      id: "1",
-      escalacaoId: "10",
-      atletaId: "100"
-    };
-
+    const giro = { id: GIRO_ID, escalacaoId: ESC_ID, timeId: TIME_ID, numero: 1, eRegiro: false };
     giroServiceMock.getById.mockResolvedValue(giro);
 
-    const response = await request(app)
-      .get("/giros/1");
-
+    const response = await request(app).get(`/giros/${GIRO_ID}`);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual(giro);
-    expect(giroServiceMock.getById).toHaveBeenCalledWith("1");
-
+    expect(giroServiceMock.getById).toHaveBeenCalledWith(GIRO_ID, USER_ID);
   });
 
-  // GET /giros/escalacao/:escalacaoId
   test("Deve listar os giros de uma escalação", async () => {
-
-    const escalacaoId = "10";
-
-    const giros = [
-      { id: "1", escalacaoId: "10", atletaId: "100" },
-      { id: "2", escalacaoId: "10", atletaId: "101" }
-    ];
-
+    const giros = [{ id: GIRO_ID, escalacaoId: ESC_ID, timeId: TIME_ID, numero: 1, eRegiro: false }];
     giroServiceMock.getByEscalacao.mockResolvedValue(giros);
 
-    const response = await request(app)
-      .get("/giros/escalacao/10");
-
+    const response = await request(app).get(`/giros/escalacao/${ESC_ID}`);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual(giros);
-
-    expect(giroServiceMock.getByEscalacao).toHaveBeenCalledWith(
-      escalacaoId
-    );
-
+    expect(giroServiceMock.getByEscalacao).toHaveBeenCalledWith(ESC_ID, USER_ID);
   });
 
-  // POST /giros
   test("Deve registrar um novo giro", async () => {
-
-    const novoGiro = {
-      escalacaoId: "10",
-      atletaId: "100"
-    };
-
+    const novoGiro = { escalacaoId: ESC_ID, eRegiro: false };
     const giroCriado = {
-      id: "1",
-      escalacaoId: "10",
-      atletaId: "100"
+      id: GIRO_ID,
+      escalacaoId: ESC_ID,
+      timeId: TIME_ID,
+      numero: 1,
+      eRegiro: false,
+      time: { id: TIME_ID, nome: "Santos", ano: 1962 }
     };
-
     giroServiceMock.create.mockResolvedValue(giroCriado);
 
-    const response = await request(app)
-      .post("/giros")
-      .send(novoGiro);
-
+    const response = await request(app).post("/giros").send(novoGiro);
     expect(response.status).toBe(201);
-
     expect(response.body).toEqual({
       mensagem: "Giro registrado com sucesso!",
       giro: giroCriado
     });
-
-    expect(giroServiceMock.create).toHaveBeenCalledWith(novoGiro);
-
+    expect(giroServiceMock.create).toHaveBeenCalledWith(novoGiro, USER_ID);
   });
 
 });

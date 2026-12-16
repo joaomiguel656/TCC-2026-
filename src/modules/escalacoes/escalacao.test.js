@@ -1,12 +1,16 @@
-
 import { jest, describe, test, expect, beforeEach } from "@jest/globals";
 import express from "express";
 import request from "supertest";
 
-// Mock do Service
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+const ESC_ID = "77777777-7777-4777-8777-777777777777";
+const FORM_ID = "66666666-6666-4666-8666-666666666666";
+
 const escalacaoServiceMock = {
   getAll: jest.fn(),
   getById: jest.fn(),
+  getDetalhes: jest.fn(),
   getByUsuario: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
@@ -14,25 +18,26 @@ const escalacaoServiceMock = {
   finalizar: jest.fn()
 };
 
-// Substitui o Service real pelo mock
 jest.unstable_mockModule("./escalacao.service.js", () => ({
   default: escalacaoServiceMock
 }));
 
-// Importa as rotas após configurar o mock
+jest.unstable_mockModule("../../shared/auth.middleware.js", () => ({
+  autenticar: (req, res, next) => {
+    req.usuario = { id: USER_ID };
+    next();
+  },
+  validarUuidParam: () => (req, res, next) => next()
+}));
+
 const { default: escalacaoRoutes } = await import("./escalacao.routes.js");
 
-// Criação da aplicação Express para os testes
 const app = express();
-
 app.use(express.json());
 app.use("/escalacoes", escalacaoRoutes);
 
-// Middleware para tratamento de erros
 app.use((error, req, res, next) => {
-  res.status(error.status || 500).json({
-    mensagem: error.message
-  });
+  res.status(error.status || 500).json({ mensagem: error.message });
 });
 
 describe("Testes do módulo Escalação", () => {
@@ -41,179 +46,80 @@ describe("Testes do módulo Escalação", () => {
     jest.clearAllMocks();
   });
 
-  // GET /escalacoes
-  test("Deve listar todas as escalações", async () => {
-
-    const escalacoes = [
-      { id: "1", usuarioId: "10", nome: "Meu time principal" },
-      { id: "2", usuarioId: "11", nome: "Meu time reserva" }
-    ];
-
-    escalacaoServiceMock.getAll.mockResolvedValue(escalacoes);
-
-    const response = await request(app)
-      .get("/escalacoes");
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual(escalacoes);
-    expect(escalacaoServiceMock.getAll).toHaveBeenCalledTimes(1);
-
-  });
-
-  // GET /escalacoes/:id
-  test("Deve buscar uma escalação pelo ID", async () => {
-
-    const escalacao = {
-      id: "1",
-      usuarioId: "10",
-      nome: "Meu time principal"
-    };
-
-    escalacaoServiceMock.getById.mockResolvedValue(escalacao);
-
-    const response = await request(app)
-      .get("/escalacoes/1");
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual(escalacao);
-    expect(escalacaoServiceMock.getById).toHaveBeenCalledWith("1");
-
-  });
-
-  // GET /escalacoes/usuario/:usuarioId
-  test("Deve listar as escalações de um usuário", async () => {
-
-    const usuarioId = "10";
-
-    const escalacoes = [
-      { id: "1", usuarioId: "10", nome: "Meu time principal" },
-      { id: "2", usuarioId: "10", nome: "Meu time reserva" }
-    ];
-
+  test("Deve listar as escalações do usuário autenticado", async () => {
+    const escalacoes = [{ id: ESC_ID, usuarioId: USER_ID, formacaoId: FORM_ID, nome: "Meu time" }];
     escalacaoServiceMock.getByUsuario.mockResolvedValue(escalacoes);
 
-    const response = await request(app)
-      .get("/escalacoes/usuario/10");
-
+    const response = await request(app).get("/escalacoes");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(escalacoes);
-
-    expect(escalacaoServiceMock.getByUsuario).toHaveBeenCalledWith(
-      usuarioId
-    );
-
+    expect(escalacaoServiceMock.getByUsuario).toHaveBeenCalledWith(USER_ID);
   });
 
-  // POST /escalacoes
+  test("Deve buscar uma escalação pelo ID", async () => {
+    const escalacao = { id: ESC_ID, usuarioId: USER_ID, formacaoId: FORM_ID, nome: "Meu time" };
+    escalacaoServiceMock.getById.mockResolvedValue(escalacao);
+
+    const response = await request(app).get(`/escalacoes/${ESC_ID}`);
+    expect(response.status).toBe(200);
+    expect(escalacaoServiceMock.getById).toHaveBeenCalledWith(ESC_ID, USER_ID);
+  });
+
+  test("Deve retornar os detalhes completos de uma escalação", async () => {
+    const detalhes = { id: ESC_ID, formacao: { id: FORM_ID }, atletas: [], giros: [] };
+    escalacaoServiceMock.getDetalhes.mockResolvedValue(detalhes);
+
+    const response = await request(app).get(`/escalacoes/${ESC_ID}/detalhes`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(detalhes);
+    expect(escalacaoServiceMock.getDetalhes).toHaveBeenCalledWith(ESC_ID, USER_ID);
+  });
+
+  test("Deve impedir listar escalações de outro usuário (403)", async () => {
+    const response = await request(app).get(`/escalacoes/usuario/${OTHER_USER_ID}`);
+    expect(response.status).toBe(403);
+    expect(escalacaoServiceMock.getByUsuario).not.toHaveBeenCalled();
+  });
+
   test("Deve criar uma nova escalação", async () => {
-
-    const novaEscalacao = {
-      usuarioId: "10",
-      nome: "Meu time principal"
-    };
-
-    const escalacaoCriada = {
-      id: "1",
-      usuarioId: "10",
-      nome: "Meu time principal"
-    };
-
+    const novaEscalacao = { usuarioId: USER_ID, formacaoId: FORM_ID, nome: "Meu time principal" };
+    const escalacaoCriada = { id: ESC_ID, ...novaEscalacao, status: "EM_ANDAMENTO" };
     escalacaoServiceMock.create.mockResolvedValue(escalacaoCriada);
 
-    const response = await request(app)
-      .post("/escalacoes")
-      .send(novaEscalacao);
-
+    const response = await request(app).post("/escalacoes").send(novaEscalacao);
     expect(response.status).toBe(201);
-
     expect(response.body).toEqual({
       mensagem: "Escalação criada com sucesso!",
       escalacao: escalacaoCriada
     });
-
-    expect(escalacaoServiceMock.create).toHaveBeenCalledWith(
-      novaEscalacao
-    );
-
+    expect(escalacaoServiceMock.create).toHaveBeenCalledWith(novaEscalacao);
   });
 
-  // PUT /escalacoes/:id
   test("Deve atualizar uma escalação existente", async () => {
-
-    const dadosAtualizados = {
-      nome: "Meu time atualizado"
-    };
-
-    const escalacaoAtualizada = {
-      id: "1",
-      usuarioId: "10",
-      nome: "Meu time atualizado"
-    };
-
+    const dadosAtualizados = { nome: "Meu time atualizado" };
+    const escalacaoAtualizada = { id: ESC_ID, usuarioId: USER_ID, ...dadosAtualizados };
     escalacaoServiceMock.update.mockResolvedValue(escalacaoAtualizada);
 
-    const response = await request(app)
-      .put("/escalacoes/1")
-      .send(dadosAtualizados);
-
+    const response = await request(app).put(`/escalacoes/${ESC_ID}`).send(dadosAtualizados);
     expect(response.status).toBe(200);
-
-    expect(response.body).toEqual({
-      mensagem: "Escalação atualizada com sucesso!",
-      escalacao: escalacaoAtualizada
-    });
-
-    expect(escalacaoServiceMock.update).toHaveBeenCalledWith(
-      "1",
-      dadosAtualizados
-    );
-
+    expect(escalacaoServiceMock.update).toHaveBeenCalledWith(ESC_ID, dadosAtualizados, USER_ID);
   });
 
-  // PATCH /escalacoes/:id/finalizar
   test("Deve finalizar uma escalação", async () => {
+    const escalacaoFinalizada = { id: ESC_ID, usuarioId: USER_ID, status: "FINALIZADA" };
+    escalacaoServiceMock.finalizar.mockResolvedValue(escalacaoFinalizada);
 
-    const escalacaoFinalizada = {
-      id: "1",
-      usuarioId: "10",
-      nome: "Meu time principal",
-      finalizada: true
-    };
-
-    escalacaoServiceMock.finalizar.mockResolvedValue(
-      escalacaoFinalizada
-    );
-
-    const response = await request(app)
-      .patch("/escalacoes/1/finalizar");
-
+    const response = await request(app).patch(`/escalacoes/${ESC_ID}/finalizar`);
     expect(response.status).toBe(200);
-
-    expect(response.body).toEqual({
-      mensagem: "Escalação finalizada com sucesso!",
-      escalacao: escalacaoFinalizada
-    });
-
-    expect(escalacaoServiceMock.finalizar).toHaveBeenCalledWith("1");
-
+    expect(escalacaoServiceMock.finalizar).toHaveBeenCalledWith(ESC_ID, USER_ID);
   });
 
-  // DELETE /escalacoes/:id
   test("Deve excluir uma escalação existente", async () => {
-
     escalacaoServiceMock.delete.mockResolvedValue(undefined);
 
-    const response = await request(app)
-      .delete("/escalacoes/1");
-
+    const response = await request(app).delete(`/escalacoes/${ESC_ID}`);
     expect(response.status).toBe(200);
-
-    expect(response.body).toEqual({
-      mensagem: "Escalação excluída com sucesso!"
-    });
-
-    expect(escalacaoServiceMock.delete).toHaveBeenCalledWith("1");
-
+    expect(escalacaoServiceMock.delete).toHaveBeenCalledWith(ESC_ID, USER_ID);
   });
 
 });

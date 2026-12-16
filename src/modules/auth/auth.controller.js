@@ -1,9 +1,20 @@
-
 import service from "./auth.service.js";
+import schemas from "./auth.schema.js";
+
+function validar(schema, body) {
+  const resultado = schema.safeParse(body);
+  if (!resultado.success) {
+    const primeiraMensagem =
+      resultado.error.issues?.[0]?.message || "Dados inválidos.";
+    throw Object.assign(new Error(primeiraMensagem), { status: 400 });
+  }
+  return resultado.data;
+}
 
 async function register(req, res, next) {
   try {
-    const resultado = await service.register(req.body);
+    const dados = validar(schemas.registerSchema, req.body);
+    const resultado = await service.register(dados);
 
     return res.status(201).json(resultado);
   } catch (err) {
@@ -13,7 +24,8 @@ async function register(req, res, next) {
 
 async function login(req, res, next) {
   try {
-    const resultado = await service.login(req.body);
+    const dados = validar(schemas.loginSchema, req.body);
+    const resultado = await service.login(dados);
 
     return res.status(200).json(resultado);
   } catch (err) {

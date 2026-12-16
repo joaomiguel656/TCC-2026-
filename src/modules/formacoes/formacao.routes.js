@@ -1,7 +1,7 @@
-
 import { Router } from "express";
 
 import formacaoController from "./formacao.controller.js";
+import { autenticar, validarUuidParam } from "../../shared/auth.middleware.js";
 
 const router = Router();
 
@@ -11,22 +11,22 @@ router.get("/", (req, res, next) =>
 );
 
 // Buscar formação pelo ID
-router.get("/:id", (req, res, next) =>
+router.get("/:id", validarUuidParam("id"), (req, res, next) =>
   formacaoController.getById(req, res, next)
 );
 
 // Cadastrar formação com suas posições
-router.post("/", (req, res, next) =>
+router.post("/", autenticar, (req, res, next) =>
   formacaoController.create(req, res, next)
 );
 
 // Atualizar formação e suas posições
-router.put("/:id", (req, res, next) =>
+router.put("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   formacaoController.update(req, res, next)
 );
 
 // Excluir formação
-router.delete("/:id", (req, res, next) =>
+router.delete("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   formacaoController.delete(req, res, next)
 );
 

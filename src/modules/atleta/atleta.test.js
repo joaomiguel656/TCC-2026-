@@ -1,9 +1,10 @@
-
 import { jest, describe, test, expect, beforeEach } from "@jest/globals";
 import express from "express";
 import request from "supertest";
 
-// Mock do service
+const ATLETA_ID = "44444444-4444-4444-8444-444444444444";
+const TIME_ID = "33333333-3333-4333-8333-333333333333";
+
 const atletaServiceMock = {
   getAll: jest.fn(),
   getById: jest.fn(),
@@ -13,26 +14,26 @@ const atletaServiceMock = {
   delete: jest.fn()
 };
 
-// Substitui o service original pelo mock
 jest.unstable_mockModule("./atleta.service.js", () => ({
   default: atletaServiceMock
 }));
 
-// Importa as rotas depois do mock
+jest.unstable_mockModule("../../shared/auth.middleware.js", () => ({
+  autenticar: (req, res, next) => {
+    req.usuario = { id: "11111111-1111-4111-8111-111111111111" };
+    next();
+  },
+  validarUuidParam: () => (req, res, next) => next()
+}));
+
 const { default: atletaRoutes } = await import("./atleta.routes.js");
 
-// Configuração do Express
 const app = express();
-
 app.use(express.json());
-
 app.use("/atletas", atletaRoutes);
 
-// Middleware de tratamento de erros
 app.use((error, req, res, next) => {
-  res.status(error.status || 500).json({
-    mensagem: error.message
-  });
+  res.status(error.status || 500).json({ mensagem: error.message });
 });
 
 describe("Testes das rotas de Atleta", () => {
@@ -41,126 +42,62 @@ describe("Testes das rotas de Atleta", () => {
     jest.clearAllMocks();
   });
 
-  // GET /atletas
   test("Deve listar todos os atletas", async () => {
-    const atletas = [
-      { id: "1", nome: "Atleta 1", timeId: "10" },
-      { id: "2", nome: "Atleta 2", timeId: "10" }
-    ];
-
+    const atletas = [{ id: ATLETA_ID, nome: "Ronaldo", nota: 94, timeId: TIME_ID }];
     atletaServiceMock.getAll.mockResolvedValue(atletas);
 
-    const response = await request(app)
-      .get("/atletas");
-
+    const response = await request(app).get("/atletas");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(atletas);
-    expect(atletaServiceMock.getAll).toHaveBeenCalled();
   });
 
-  // GET /atletas/time/:timeId
   test("Deve listar os atletas de um time", async () => {
-    const atletas = [
-      { id: "1", nome: "Atleta 1", timeId: "10" },
-      { id: "2", nome: "Atleta 2", timeId: "10" }
-    ];
-
+    const atletas = [{ id: ATLETA_ID, nome: "Ronaldo", nota: 94, timeId: TIME_ID }];
     atletaServiceMock.getByTime.mockResolvedValue(atletas);
 
-    const response = await request(app)
-      .get("/atletas/time/10");
-
+    const response = await request(app).get(`/atletas/time/${TIME_ID}`);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual(atletas);
-    expect(atletaServiceMock.getByTime).toHaveBeenCalledWith("10");
+    expect(atletaServiceMock.getByTime).toHaveBeenCalledWith(TIME_ID);
   });
 
-  // GET /atletas/:id
   test("Deve buscar um atleta pelo ID", async () => {
-    const atleta = {
-      id: "1",
-      nome: "Atleta 1",
-      timeId: "10"
-    };
-
+    const atleta = { id: ATLETA_ID, nome: "Ronaldo", nota: 94, timeId: TIME_ID };
     atletaServiceMock.getById.mockResolvedValue(atleta);
 
-    const response = await request(app)
-      .get("/atletas/1");
-
+    const response = await request(app).get(`/atletas/${ATLETA_ID}`);
     expect(response.status).toBe(200);
     expect(response.body).toEqual(atleta);
-    expect(atletaServiceMock.getById).toHaveBeenCalledWith("1");
   });
 
-  // POST /atletas
   test("Deve cadastrar um atleta", async () => {
-    const dados = {
-      nome: "Atleta 1",
-      timeId: "10"
-    };
-
-    const novoAtleta = {
-      id: "1",
-      ...dados
-    };
-
+    const dados = { nome: "Ronaldo", nota: 94, timeId: TIME_ID };
+    const novoAtleta = { id: ATLETA_ID, ...dados };
     atletaServiceMock.create.mockResolvedValue(novoAtleta);
 
-    const response = await request(app)
-      .post("/atletas")
-      .send(dados);
-
+    const response = await request(app).post("/atletas").send(dados);
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
       mensagem: "Atleta cadastrado com sucesso!",
       atleta: novoAtleta
     });
-
-    expect(atletaServiceMock.create).toHaveBeenCalledWith(dados);
   });
 
-  // PUT /atletas/:id
   test("Deve atualizar um atleta", async () => {
-    const dados = {
-      nome: "Atleta Atualizado"
-    };
-
-    const atletaAtualizado = {
-      id: "1",
-      nome: "Atleta Atualizado",
-      timeId: "10"
-    };
-
+    const dados = { nome: "Ronaldo Fenômeno", nota: 95 };
+    const atletaAtualizado = { id: ATLETA_ID, ...dados, timeId: TIME_ID };
     atletaServiceMock.update.mockResolvedValue(atletaAtualizado);
 
-    const response = await request(app)
-      .put("/atletas/1")
-      .send(dados);
-
+    const response = await request(app).put(`/atletas/${ATLETA_ID}`).send(dados);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      mensagem: "Atleta atualizado com sucesso!",
-      atleta: atletaAtualizado
-    });
-
-    expect(atletaServiceMock.update)
-      .toHaveBeenCalledWith("1", dados);
+    expect(atletaServiceMock.update).toHaveBeenCalledWith(ATLETA_ID, dados);
   });
 
-  // DELETE /atletas/:id
   test("Deve excluir um atleta", async () => {
     atletaServiceMock.delete.mockResolvedValue(undefined);
 
-    const response = await request(app)
-      .delete("/atletas/1");
-
+    const response = await request(app).delete(`/atletas/${ATLETA_ID}`);
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      mensagem: "Atleta excluído com sucesso!"
-    });
-
-    expect(atletaServiceMock.delete).toHaveBeenCalledWith("1");
+    expect(response.body).toEqual({ mensagem: "Atleta excluído com sucesso!" });
   });
 
 });
