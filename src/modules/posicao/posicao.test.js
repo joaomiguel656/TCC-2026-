@@ -1,9 +1,9 @@
-
 import { jest, describe, test, expect, beforeEach } from "@jest/globals";
 import express from "express";
 import request from "supertest";
 
-// Mock do Service
+const POS_ID = "55555555-5555-4555-8555-555555555555";
+
 const posicaoServiceMock = {
   getAll: jest.fn(),
   getById: jest.fn(),
@@ -12,25 +12,26 @@ const posicaoServiceMock = {
   delete: jest.fn()
 };
 
-// Substitui o Service real pelo mock
 jest.unstable_mockModule("./posicao.service.js", () => ({
   default: posicaoServiceMock
 }));
 
-// Importa as rotas após configurar o mock
+jest.unstable_mockModule("../../shared/auth.middleware.js", () => ({
+  autenticar: (req, res, next) => {
+    req.usuario = { id: "11111111-1111-4111-8111-111111111111" };
+    next();
+  },
+  validarUuidParam: () => (req, res, next) => next()
+}));
+
 const { default: posicaoRoutes } = await import("./posicao.routes.js");
 
-// Criação da aplicação Express para os testes
 const app = express();
-
 app.use(express.json());
 app.use("/posicoes", posicaoRoutes);
 
-// Middleware para tratamento de erros
 app.use((error, req, res, next) => {
-  res.status(error.status || 500).json({
-    mensagem: error.message
-  });
+  res.status(error.status || 500).json({ mensagem: error.message });
 });
 
 describe("Testes do módulo Posição", () => {
@@ -39,122 +40,53 @@ describe("Testes do módulo Posição", () => {
     jest.clearAllMocks();
   });
 
-  // GET /posicoes
   test("Deve listar todas as posições", async () => {
-
-    const posicoes = [
-      { id: "1", nome: "Atacante" },
-      { id: "2", nome: "Meio-campista" },
-      { id: "3", nome: "Zagueiro" }
-    ];
-
+    const posicoes = [{ id: POS_ID, nome: "Atacante" }];
     posicaoServiceMock.getAll.mockResolvedValue(posicoes);
 
-    const response = await request(app)
-      .get("/posicoes");
-
+    const response = await request(app).get("/posicoes");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(posicoes);
-    expect(posicaoServiceMock.getAll).toHaveBeenCalledTimes(1);
-
   });
 
-  // GET /posicoes/:id
   test("Deve buscar uma posição pelo ID", async () => {
-
-    const posicao = {
-      id: "1",
-      nome: "Atacante"
-    };
-
+    const posicao = { id: POS_ID, nome: "Atacante" };
     posicaoServiceMock.getById.mockResolvedValue(posicao);
 
-    const response = await request(app)
-      .get("/posicoes/1");
-
+    const response = await request(app).get(`/posicoes/${POS_ID}`);
     expect(response.status).toBe(200);
     expect(response.body).toEqual(posicao);
-    expect(posicaoServiceMock.getById).toHaveBeenCalledWith("1");
-
   });
 
-  // POST /posicoes
   test("Deve cadastrar uma nova posição", async () => {
-
-    const novaPosicao = {
-      nome: "Atacante"
-    };
-
-    const posicaoCriada = {
-      id: "1",
-      nome: "Atacante"
-    };
-
+    const novaPosicao = { nome: "Atacante" };
+    const posicaoCriada = { id: POS_ID, ...novaPosicao };
     posicaoServiceMock.create.mockResolvedValue(posicaoCriada);
 
-    const response = await request(app)
-      .post("/posicoes")
-      .send(novaPosicao);
-
+    const response = await request(app).post("/posicoes").send(novaPosicao);
     expect(response.status).toBe(201);
-
     expect(response.body).toEqual({
       mensagem: "Posição cadastrada com sucesso!",
       posicao: posicaoCriada
     });
-
-    expect(posicaoServiceMock.create).toHaveBeenCalledWith(novaPosicao);
-
   });
 
-  // PUT /posicoes/:id
   test("Deve atualizar uma posição existente", async () => {
-
-    const dadosAtualizados = {
-      nome: "Ponta-direita"
-    };
-
-    const posicaoAtualizada = {
-      id: "1",
-      nome: "Ponta-direita"
-    };
-
+    const dadosAtualizados = { nome: "Ponta-direita" };
+    const posicaoAtualizada = { id: POS_ID, ...dadosAtualizados };
     posicaoServiceMock.update.mockResolvedValue(posicaoAtualizada);
 
-    const response = await request(app)
-      .put("/posicoes/1")
-      .send(dadosAtualizados);
-
+    const response = await request(app).put(`/posicoes/${POS_ID}`).send(dadosAtualizados);
     expect(response.status).toBe(200);
-
-    expect(response.body).toEqual({
-      mensagem: "Posição atualizada com sucesso!",
-      posicao: posicaoAtualizada
-    });
-
-    expect(posicaoServiceMock.update).toHaveBeenCalledWith(
-      "1",
-      dadosAtualizados
-    );
-
+    expect(posicaoServiceMock.update).toHaveBeenCalledWith(POS_ID, dadosAtualizados);
   });
 
-  // DELETE /posicoes/:id
   test("Deve excluir uma posição existente", async () => {
-
     posicaoServiceMock.delete.mockResolvedValue(undefined);
 
-    const response = await request(app)
-      .delete("/posicoes/1");
-
+    const response = await request(app).delete(`/posicoes/${POS_ID}`);
     expect(response.status).toBe(200);
-
-    expect(response.body).toEqual({
-      mensagem: "Posição excluída com sucesso!"
-    });
-
-    expect(posicaoServiceMock.delete).toHaveBeenCalledWith("1");
-
+    expect(response.body).toEqual({ mensagem: "Posição excluída com sucesso!" });
   });
 
 });

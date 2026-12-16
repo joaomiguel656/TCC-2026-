@@ -8,11 +8,20 @@ import atletaRepository from "../atleta/atleta.repository.js";
 
 class EscalacaoAtletaService {
 
+  verificarDono(escalacao, autenticadoId) {
+    if (autenticadoId && escalacao.usuarioId !== autenticadoId) {
+      throw Object.assign(
+        new Error("Você não tem permissão para alterar ou consultar esta escalação."),
+        { status: 403 }
+      );
+    }
+  }
+
   async getAll() {
     return await escalacaoAtletaRepository.findAll();
   }
 
-  async getById(id) {
+  async getById(id, autenticadoId) {
     const registro = await escalacaoAtletaRepository.findById(id);
 
     if (!registro) {
@@ -22,10 +31,15 @@ class EscalacaoAtletaService {
       );
     }
 
+    if (autenticadoId) {
+      const escalacao = await escalacaoRepository.findById(registro.escalacaoId);
+      if (escalacao) this.verificarDono(escalacao, autenticadoId);
+    }
+
     return registro;
   }
 
-  async getByEscalacao(escalacaoId) {
+  async getByEscalacao(escalacaoId, autenticadoId) {
     const escalacao = await escalacaoRepository.findById(escalacaoId);
 
     if (!escalacao) {
@@ -35,13 +49,15 @@ class EscalacaoAtletaService {
       );
     }
 
+    this.verificarDono(escalacao, autenticadoId);
+
     return await escalacaoAtletaRepository.findByEscalacao(escalacaoId);
   }
 
   // Define automaticamente o número da vaga disponível
   definirNumeroVaga(posicaoFormacao, registrosExistentes) {
     const vagasOcupadas = new Set(
-      registrosExistentes.map(registro => registro.numeroVaga)
+      registrosExistentes.map((registro) => registro.numeroVaga)
     );
 
     for (let numero = 1; numero <= posicaoFormacao.quantidade; numero++) {
@@ -56,8 +72,7 @@ class EscalacaoAtletaService {
     );
   }
 
-  async create(dados) {
-
+  async create(dados, autenticadoId) {
     if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
       throw Object.assign(
         new Error("Dados inválidos para preencher a escalação."),
@@ -83,6 +98,8 @@ class EscalacaoAtletaService {
         { status: 404 }
       );
     }
+
+    this.verificarDono(escalacao, autenticadoId);
 
     // Verifica se a escalação está em andamento
     if (escalacao.status !== "EM_ANDAMENTO") {
@@ -183,9 +200,9 @@ class EscalacaoAtletaService {
       );
     }
 
-    // Verifica se a posição faz parte da formação
+    // Verifica se a posição faz parte da formação (o usuário escolhe livremente a vaga)
     const posicaoFormacao = formacao.posicoes.find(
-      item => item.posicaoId === posicaoId
+      (item) => item.posicaoId === posicaoId
     );
 
     if (!posicaoFormacao) {
@@ -215,7 +232,7 @@ class EscalacaoAtletaService {
     }
 
     // Impede o mesmo atleta duas vezes na mesma escalação
-    if (atletasNaEscalacao.some(item => item.atletaId === atletaId)) {
+    if (atletasNaEscalacao.some((item) => item.atletaId === atletaId)) {
       throw Object.assign(
         new Error("Esse atleta já está na escalação."),
         { status: 409 }

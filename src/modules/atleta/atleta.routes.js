@@ -1,7 +1,7 @@
-
 import { Router } from "express";
 
 import atletaController from "./atleta.controller.js";
+import { autenticar, validarUuidParam } from "../../shared/auth.middleware.js";
 
 const router = Router();
 
@@ -11,27 +11,27 @@ router.get("/", (req, res, next) =>
 );
 
 // Buscar atletas de determinado time
-router.get("/time/:timeId", (req, res, next) =>
+router.get("/time/:timeId", validarUuidParam("timeId"), (req, res, next) =>
   atletaController.getByTime(req, res, next)
 );
 
 // Buscar atleta pelo ID
-router.get("/:id", (req, res, next) =>
+router.get("/:id", validarUuidParam("id"), (req, res, next) =>
   atletaController.getById(req, res, next)
 );
 
 // Cadastrar atleta
-router.post("/", (req, res, next) =>
+router.post("/", autenticar, (req, res, next) =>
   atletaController.create(req, res, next)
 );
 
 // Atualizar atleta
-router.put("/:id", (req, res, next) =>
+router.put("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   atletaController.update(req, res, next)
 );
 
 // Excluir atleta
-router.delete("/:id", (req, res, next) =>
+router.delete("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   atletaController.delete(req, res, next)
 );
 

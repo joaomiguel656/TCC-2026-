@@ -1,7 +1,7 @@
-
 import { Router } from "express";
 
 import posicaoController from "./posicao.controller.js";
+import { autenticar, validarUuidParam } from "../../shared/auth.middleware.js";
 
 const router = Router();
 
@@ -11,22 +11,22 @@ router.get("/", (req, res, next) =>
 );
 
 // Buscar posição pelo ID
-router.get("/:id", (req, res, next) =>
+router.get("/:id", validarUuidParam("id"), (req, res, next) =>
   posicaoController.getById(req, res, next)
 );
 
 // Cadastrar posição
-router.post("/", (req, res, next) =>
+router.post("/", autenticar, (req, res, next) =>
   posicaoController.create(req, res, next)
 );
 
 // Atualizar posição
-router.put("/:id", (req, res, next) =>
+router.put("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   posicaoController.update(req, res, next)
 );
 
 // Excluir posição
-router.delete("/:id", (req, res, next) =>
+router.delete("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   posicaoController.delete(req, res, next)
 );
 

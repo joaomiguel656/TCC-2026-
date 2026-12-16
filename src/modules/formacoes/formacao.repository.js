@@ -1,4 +1,5 @@
 
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 
 import { db } from "../../config/database.js";
@@ -26,7 +27,7 @@ class FormacaoRepository {
         });
       }
 
-      if (registro.formacaoPosicao) {
+      if (registro.formacaoPosicao && registro.posicao) {
         formacoes.get(id).posicoes.push({
           id: registro.formacaoPosicao.id,
           posicaoId: registro.posicao.id,
@@ -90,79 +91,71 @@ class FormacaoRepository {
   }
 
   async create(dados, posicoes) {
-    const novaFormacao = await db.transaction(async (tx) => {
+    const id = randomUUID();
 
-      const [formacaoCriada] = await tx
-        .insert(formacao)
-        .values({
-          nome: dados.nome
-        })
-        .returning();
+    await db.batch([
+      db.insert(formacao).values({
+        id,
+        nome: dados.nome
+      }),
+      db.insert(formacaoPosicao).values(
+        posicoes.map((item) => ({
+          formacaoId: id,
+          posicaoId: item.posicaoId,
+          quantidade: item.quantidade
+        }))
+      )
+    ]);
 
-      await tx
-        .insert(formacaoPosicao)
-        .values(
-          posicoes.map((item) => ({
-            formacaoId: formacaoCriada.id,
-            posicaoId: item.posicaoId,
-            quantidade: item.quantidade
-          }))
-        );
-
-      return formacaoCriada;
-    });
-
-    return await this.findById(novaFormacao.id);
+    return await this.findById(id);
   }
 
   async update(id, dados, posicoes) {
-    await db.transaction(async (tx) => {
+    const operacoes = [];
 
-      if (dados.nome !== undefined) {
-        await tx
+    if (dados.nome !== undefined) {
+      operacoes.push(
+        db
           .update(formacao)
-          .set({
-            nome: dados.nome
-          })
-          .where(eq(formacao.id, id));
-      }
+          .set({ nome: dados.nome })
+          .where(eq(formacao.id, id))
+      );
+    }
 
-      if (posicoes !== undefined) {
-        await tx
+    if (posicoes !== undefined) {
+      operacoes.push(
+        db
           .delete(formacaoPosicao)
-          .where(eq(formacaoPosicao.formacaoId, id));
+          .where(eq(formacaoPosicao.formacaoId, id)),
+        db.insert(formacaoPosicao).values(
+          posicoes.map((item) => ({
+            formacaoId: id,
+            posicaoId: item.posicaoId,
+            quantidade: item.quantidade
+          }))
+        )
+      );
+    }
 
-        await tx
-          .insert(formacaoPosicao)
-          .values(
-            posicoes.map((item) => ({
-              formacaoId: id,
-              posicaoId: item.posicaoId,
-              quantidade: item.quantidade
-            }))
-          );
-      }
-
-    });
+    if (operacoes.length > 0) {
+      await db.batch(operacoes);
+    }
 
     return await this.findById(id);
   }
 
   async delete(id) {
-  await db.transaction(async (tx) => {
+    await db.batch([
+      db
+        .delete(formacaoPosicao)
+        .where(eq(formacaoPosicao.formacaoId, id)),
+      db
+        .delete(formacao)
+        .where(eq(formacao.id, id))
+    ]);
 
-    await tx
-      .delete(formacaoPosicao)
-      .where(eq(formacaoPosicao.formacaoId, id));
-
-    await tx
-      .delete(formacao)
-      .where(eq(formacao.id, id));
-
-  });
-
-  return { id };
-}
+    return { id };
+  }
 
 }
 

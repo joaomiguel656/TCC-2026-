@@ -1,12 +1,24 @@
-
 import escalacaoRepository from "./escalacao.repository.js";
 
 import usuarioRepository from "../usuario/usuario.repository.js";
 import formacaoRepository from "../formacoes/formacao.repository.js";
 import giroRepository from "../giro/giro.repository.js";
+import timeRepository from "../time/time.repository.js";
+import atletaRepository from "../atleta/atleta.repository.js";
 import escalacaoAtletaRepository from "../escalacao_atletas/escalacaoAtleta.repository.js";
 
+const MAX_REGIROS = 5;
+
 class EscalacaoService {
+
+  verificarDono(escalacao, autenticadoId) {
+    if (autenticadoId && escalacao.usuarioId !== autenticadoId) {
+      throw Object.assign(
+        new Error("Você não tem permissão para acessar esta escalação."),
+        { status: 403 }
+      );
+    }
+  }
 
   // Busca todas as escalações
   async getAll() {
@@ -14,7 +26,7 @@ class EscalacaoService {
   }
 
   // Busca uma escalação pelo ID
-  async getById(id) {
+  async getById(id, autenticadoId) {
     const escalacao = await escalacaoRepository.findById(id);
 
     if (!escalacao) {
@@ -24,7 +36,57 @@ class EscalacaoService {
       );
     }
 
+    this.verificarDono(escalacao, autenticadoId);
+
     return escalacao;
+  }
+
+  // Busca estado completo da escalação para reconstruir o jogo a partir do banco
+  async getDetalhes(id, autenticadoId) {
+    const escalacao = await this.getById(id, autenticadoId);
+
+    const [formacao, atletasEscalados, giros] = await Promise.all([
+      formacaoRepository.findById(escalacao.formacaoId),
+      escalacaoAtletaRepository.findByEscalacao(id),
+      giroRepository.findByEscalacao(id)
+    ]);
+
+    const girosUsados = new Set(atletasEscalados.map((item) => item.giroId));
+    const girosSubstituidos = new Set(
+      giros.filter((g) => g.giroAnteriorId).map((g) => g.giroAnteriorId)
+    );
+
+    const giroPendente =
+      giros
+        .slice()
+        .sort((a, b) => b.numero - a.numero)
+        .find((g) => !girosUsados.has(g.id) && !girosSubstituidos.has(g.id)) ||
+      null;
+
+    let giroAberto = null;
+    if (giroPendente) {
+      const [timeSorteado, atletasDoTime] = await Promise.all([
+        timeRepository.findById(giroPendente.timeId),
+        atletaRepository.findByTime(giroPendente.timeId)
+      ]);
+      giroAberto = {
+        ...giroPendente,
+        time: timeSorteado,
+        atletas: atletasDoTime
+      };
+    }
+
+    const regirosUsados = giros.filter((g) => g.eRegiro).length;
+
+    return {
+      ...escalacao,
+      formacao,
+      atletas: atletasEscalados,
+      giros,
+      giroAberto,
+      regirosUsados,
+      regirosRestantes: Math.max(0, MAX_REGIROS - regirosUsados)
+    };
   }
 
   // Busca as escalações de um usuário
@@ -43,13 +105,7 @@ class EscalacaoService {
 
   // Cria uma nova escalação
   async create(dados) {
-
-    // Valida o objeto recebido
-    if (
-      !dados ||
-      typeof dados !== "object" ||
-      Array.isArray(dados)
-    ) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
       throw Object.assign(
         new Error("Dados da escalação inválidos."),
         { status: 400 }
@@ -58,7 +114,6 @@ class EscalacaoService {
 
     const { usuarioId, formacaoId, nome } = dados;
 
-    // Verifica os campos obrigatórios
     if (!usuarioId || !formacaoId) {
       throw Object.assign(
         new Error("Usuário e formação são obrigatórios."),
@@ -66,7 +121,6 @@ class EscalacaoService {
       );
     }
 
-    // Valida o nome
     if (nome !== undefined && nome !== null) {
       if (
         typeof nome !== "string" ||
@@ -80,7 +134,6 @@ class EscalacaoService {
       }
     }
 
-    // Verifica se o usuário existe
     const usuario = await usuarioRepository.findById(usuarioId);
 
     if (!usuario) {
@@ -90,7 +143,6 @@ class EscalacaoService {
       );
     }
 
-    // Verifica se a formação existe
     const formacao = await formacaoRepository.findById(formacaoId);
 
     if (!formacao) {
@@ -108,11 +160,9 @@ class EscalacaoService {
   }
 
   // Atualiza o nome de uma escalação
-  async update(id, dados) {
+  async update(id, dados, autenticadoId) {
+    const escalacao = await this.getById(id, autenticadoId);
 
-    const escalacao = await this.getById(id);
-
-    // Impede alterações em escalações finalizadas
     if (escalacao.status === "FINALIZADA") {
       throw Object.assign(
         new Error("Não é possível alterar uma escalação finalizada."),
@@ -120,23 +170,16 @@ class EscalacaoService {
       );
     }
 
-    // Valida o objeto recebido
-    if (
-      !dados ||
-      typeof dados !== "object" ||
-      Array.isArray(dados)
-    ) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
       throw Object.assign(
         new Error("Dados de atualização inválidos."),
         { status: 400 }
       );
     }
 
-    // Somente o nome pode ser atualizado por este método
     const camposPermitidos = ["nome"];
-
     const camposInvalidos = Object.keys(dados).some(
-      campo => !camposPermitidos.includes(campo)
+      (campo) => !camposPermitidos.includes(campo)
     );
 
     if (camposInvalidos) {
@@ -149,8 +192,6 @@ class EscalacaoService {
     const dadosAtualizados = {};
 
     if (dados.nome !== undefined) {
-
-      // Permite limpar o nome utilizando null
       if (dados.nome === null) {
         dadosAtualizados.nome = null;
       } else if (
@@ -174,16 +215,12 @@ class EscalacaoService {
       );
     }
 
-    return await escalacaoRepository.update(
-      id,
-      dadosAtualizados
-    );
+    return await escalacaoRepository.update(id, dadosAtualizados);
   }
 
   // Finaliza uma escalação
-  async finalizar(id) {
-
-    const escalacao = await this.getById(id);
+  async finalizar(id, autenticadoId) {
+    const escalacao = await this.getById(id, autenticadoId);
 
     if (escalacao.status === "FINALIZADA") {
       throw Object.assign(
@@ -192,12 +229,7 @@ class EscalacaoService {
       );
     }
 
-    // Busca os jogadores registrados na escalação
-    console.log("Iniciando consulta dos jogadores:", id);
-
-const jogadores = await escalacaoAtletaRepository.findByEscalacao(id);
-
-console.log("Consulta concluída. Jogadores encontrados:", jogadores.length);
+    const jogadores = await escalacaoAtletaRepository.findByEscalacao(id);
 
     // A escalação precisa possuir exatamente 11 jogadores
     if (jogadores.length !== 11) {
@@ -213,11 +245,9 @@ console.log("Consulta concluída. Jogadores encontrados:", jogadores.length);
   }
 
   // Exclui uma escalação
-  async delete(id) {
+  async delete(id, autenticadoId) {
+    const escalacao = await this.getById(id, autenticadoId);
 
-    const escalacao = await this.getById(id);
-
-    // Impede a exclusão de escalações finalizadas
     if (escalacao.status === "FINALIZADA") {
       throw Object.assign(
         new Error("Não é possível excluir uma escalação finalizada."),
@@ -225,7 +255,6 @@ console.log("Consulta concluída. Jogadores encontrados:", jogadores.length);
       );
     }
 
-    // Verifica se existem giros registrados
     const giros = await giroRepository.findByEscalacao(id);
 
     if (giros.length > 0) {
@@ -235,7 +264,6 @@ console.log("Consulta concluída. Jogadores encontrados:", jogadores.length);
       );
     }
 
-    // Verifica se existem jogadores registrados
     const jogadores = await escalacaoAtletaRepository.findByEscalacao(id);
 
     if (jogadores.length > 0) {

@@ -60,6 +60,11 @@ export const giro = pgTable(
     check(
       "giro_regiro_check",
       sql`${table.eRegiro} = (${table.giroAnteriorId} IS NOT NULL)`
+    ),
+
+    check(
+      "giro_numero_check",
+      sql`${table.numero} > 0`
     )
   ]
 );

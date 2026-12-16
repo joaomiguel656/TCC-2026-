@@ -21,6 +21,13 @@ class PosicaoService {
   }
 
   async create(dados) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados da posição inválidos."),
+        { status: 400 }
+      );
+    }
+
     const { nome } = dados;
 
     if (typeof nome !== "string" || !nome.trim()) {
@@ -55,6 +62,13 @@ class PosicaoService {
   }
 
   async update(id, dados) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados de atualização inválidos."),
+        { status: 400 }
+      );
+    }
+
     await this.getById(id);
 
     const { nome } = dados;

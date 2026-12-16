@@ -1,6 +1,6 @@
-
 import { Router } from "express";
 import timeController from "./time.controller.js";
+import { autenticar, validarUuidParam } from "../../shared/auth.middleware.js";
 
 const router = Router();
 
@@ -10,22 +10,22 @@ router.get("/", (req, res, next) =>
 );
 
 // Buscar time pelo ID
-router.get("/:id", (req, res, next) =>
+router.get("/:id", validarUuidParam("id"), (req, res, next) =>
   timeController.getById(req, res, next)
 );
 
 // Cadastrar novo time
-router.post("/", (req, res, next) =>
+router.post("/", autenticar, (req, res, next) =>
   timeController.create(req, res, next)
 );
 
 // Atualizar time
-router.put("/:id", (req, res, next) =>
+router.put("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   timeController.update(req, res, next)
 );
 
 // Excluir time
-router.delete("/:id", (req, res, next) =>
+router.delete("/:id", autenticar, validarUuidParam("id"), (req, res, next) =>
   timeController.delete(req, res, next)
 );
 

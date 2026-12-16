@@ -6,32 +6,47 @@ import escalacaoAtletaRepository from "../escalacao_atletas/escalacaoAtleta.repo
 
 class GiroService {
 
+  verificarDono(escalacao, autenticadoId) {
+    if (autenticadoId && escalacao.usuarioId !== autenticadoId) {
+      throw Object.assign(
+        new Error("Você não tem permissão para acessar esta escalação."),
+        { status: 403 }
+      );
+    }
+  }
+
   async getAll() {
     return await giroRepository.findAll();
   }
 
-  async getById(id) {
+  async getById(id, autenticadoId) {
     const giro = await giroRepository.findById(id);
 
     if (!giro) {
       throw Object.assign(new Error("Giro não encontrado."), { status: 404 });
     }
 
+    if (autenticadoId) {
+      const escalacao = await escalacaoRepository.findById(giro.escalacaoId);
+      if (escalacao) this.verificarDono(escalacao, autenticadoId);
+    }
+
     return giro;
   }
 
-  async getByEscalacao(escalacaoId) {
+  async getByEscalacao(escalacaoId, autenticadoId) {
     const escalacao = await escalacaoRepository.findById(escalacaoId);
 
     if (!escalacao) {
       throw Object.assign(new Error("Escalação não encontrada."), { status: 404 });
     }
 
+    this.verificarDono(escalacao, autenticadoId);
+
     return await giroRepository.findByEscalacao(escalacaoId);
   }
 
-  async create(dados) {
-
+  async create(dados, autenticadoId) {
     if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
       throw Object.assign(new Error("Dados do giro inválidos."), { status: 400 });
     }
@@ -57,10 +72,24 @@ class GiroService {
       throw Object.assign(new Error("Escalação não encontrada."), { status: 404 });
     }
 
+    this.verificarDono(escalacaoExistente, autenticadoId);
+
     if (escalacaoExistente.status !== "EM_ANDAMENTO") {
       throw Object.assign(
         new Error("Não é possível realizar giros em uma escalação finalizada."),
         { status: 400 }
+      );
+    }
+
+    const [atletasEscalados, girosExistentes] = await Promise.all([
+      escalacaoAtletaRepository.findByEscalacao(escalacaoId),
+      giroRepository.findByEscalacao(escalacaoId)
+    ]);
+
+    if (atletasEscalados.length >= 11) {
+      throw Object.assign(
+        new Error("A escalação já possui os 11 atletas."),
+        { status: 409 }
       );
     }
 
@@ -80,11 +109,39 @@ class GiroService {
       );
     }
 
+    // Impede burlar o limite de 5 re-giros (RN03) criando múltiplos giros normais sem escolher atleta
+    if (!seraRegiro) {
+      const girosUsados = new Set(atletasEscalados.map((item) => item.giroId));
+      const girosSubstituidos = new Set(
+        girosExistentes
+          .filter((g) => g.giroAnteriorId)
+          .map((g) => g.giroAnteriorId)
+      );
+
+      const giroPendente = girosExistentes.find(
+        (g) => !girosUsados.has(g.id) && !girosSubstituidos.has(g.id)
+      );
+
+      if (giroPendente) {
+        throw Object.assign(
+          new Error(
+            "Já existe um giro pendente nesta escalação. Escolha um atleta ou utilize um re-giro."
+          ),
+          { status: 409 }
+        );
+      }
+    }
+
+    let timeAnteriorId = null;
+
     if (seraRegiro) {
       const quantidadeRegiros = await giroRepository.countRegiros(escalacaoId);
 
       if (quantidadeRegiros >= 5) {
-        throw Object.assign(new Error("Limite de cinco re-giros atingido."), { status: 400 });
+        throw Object.assign(
+          new Error("Limite de cinco re-giros atingido."),
+          { status: 400 }
+        );
       }
 
       const giroAnterior = await giroRepository.findById(giroAnteriorId);
@@ -118,13 +175,27 @@ class GiroService {
           { status: 409 }
         );
       }
+
+      timeAnteriorId = giroAnterior.timeId;
     }
 
-    // Sorteio do time (backend) e próximo número do giro
-    const timeSorteado = await timeRepository.findRandom();
+    // Evita repetir times já sorteados nesta escalação (e especialmente o time anterior em re-giro)
+    const timesSorteados = Array.from(
+      new Set([
+        ...girosExistentes.map((g) => g.timeId),
+        ...(timeAnteriorId ? [timeAnteriorId] : [])
+      ])
+    );
+
+    const timeSorteado = await timeRepository.findRandom({
+      excludeIds: timesSorteados
+    });
 
     if (!timeSorteado) {
-      throw Object.assign(new Error("Nenhum time cadastrado para sortear."), { status: 404 });
+      throw Object.assign(
+        new Error("Nenhum time cadastrado para sortear."),
+        { status: 404 }
+      );
     }
 
     const numero = (await giroRepository.findMaxNumero(escalacaoId)) + 1;

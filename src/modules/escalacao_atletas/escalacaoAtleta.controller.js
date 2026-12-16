@@ -1,4 +1,3 @@
-
 import escalacaoAtletaService from "./escalacaoAtleta.service.js";
 
 class EscalacaoAtletaController {
@@ -18,7 +17,7 @@ class EscalacaoAtletaController {
     try {
       const { id } = req.params;
 
-      const registro = await escalacaoAtletaService.getById(id);
+      const registro = await escalacaoAtletaService.getById(id, req.usuario?.id);
 
       return res.status(200).json(registro);
 
@@ -31,8 +30,10 @@ class EscalacaoAtletaController {
     try {
       const { escalacaoId } = req.params;
 
-      const registros =
-        await escalacaoAtletaService.getByEscalacao(escalacaoId);
+      const registros = await escalacaoAtletaService.getByEscalacao(
+        escalacaoId,
+        req.usuario?.id
+      );
 
       return res.status(200).json(registros);
 
@@ -43,8 +44,10 @@ class EscalacaoAtletaController {
 
   async create(req, res, next) {
     try {
-      const novoRegistro =
-        await escalacaoAtletaService.create(req.body);
+      const novoRegistro = await escalacaoAtletaService.create(
+        req.body,
+        req.usuario?.id
+      );
 
       return res.status(201).json({
         mensagem: "Atleta adicionado à escalação com sucesso!",

@@ -1,4 +1,3 @@
-
 import timeRepository from "./time.repository.js";
 
 class TimeService {
@@ -21,6 +20,13 @@ class TimeService {
   }
 
   async create(dados) {
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados do time inválidos."),
+        { status: 400 }
+      );
+    }
+
     const { nome, ano } = dados;
 
     if (!nome || typeof nome !== "string" || !nome.trim()) {
@@ -30,14 +36,21 @@ class TimeService {
       );
     }
 
-    if (ano === undefined || ano === null || !Number.isInteger(ano)) {
+    const nomeFormatado = nome.trim();
+
+    if (nomeFormatado.length > 100) {
       throw Object.assign(
-        new Error("O ano deve ser um número inteiro."),
+        new Error("O nome do time deve possuir no máximo 100 caracteres."),
         { status: 400 }
       );
     }
 
-    const nomeFormatado = nome.trim();
+    if (ano === undefined || ano === null || !Number.isInteger(ano) || ano < 1850 || ano > 2100) {
+      throw Object.assign(
+        new Error("O ano deve ser um número inteiro entre 1850 e 2100."),
+        { status: 400 }
+      );
+    }
 
     const timeExistente = await timeRepository.findByNomeAno(
       nomeFormatado,
@@ -58,14 +71,22 @@ class TimeService {
   }
 
   async update(id, dados) {
-    await this.getById(id);
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+      throw Object.assign(
+        new Error("Dados de atualização inválidos."),
+        { status: 400 }
+      );
+    }
+
+    const timeAtual = await this.getById(id);
 
     const dadosAtualizados = {};
 
     if (dados.nome !== undefined) {
       if (
         typeof dados.nome !== "string" ||
-        !dados.nome.trim()
+        !dados.nome.trim() ||
+        dados.nome.trim().length > 100
       ) {
         throw Object.assign(
           new Error("O nome informado é inválido."),
@@ -77,9 +98,9 @@ class TimeService {
     }
 
     if (dados.ano !== undefined) {
-      if (!Number.isInteger(dados.ano)) {
+      if (!Number.isInteger(dados.ano) || dados.ano < 1850 || dados.ano > 2100) {
         throw Object.assign(
-          new Error("O ano deve ser um número inteiro."),
+          new Error("O ano deve ser um número inteiro entre 1850 e 2100."),
           { status: 400 }
         );
       }
@@ -94,8 +115,8 @@ class TimeService {
       );
     }
 
-    const nomeFinal = dadosAtualizados.nome ?? (await this.getById(id)).nome;
-    const anoFinal = dadosAtualizados.ano ?? (await this.getById(id)).ano;
+    const nomeFinal = dadosAtualizados.nome ?? timeAtual.nome;
+    const anoFinal = dadosAtualizados.ano ?? timeAtual.ano;
 
     const timeExistente = await timeRepository.findByNomeAno(
       nomeFinal,

@@ -1,42 +1,26 @@
-
 import { jest, describe, test, expect, beforeEach } from "@jest/globals";
 import express from "express";
 import request from "supertest";
 
-// Mock do service
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+
 const authServiceMock = {
   register: jest.fn(),
   login: jest.fn(),
-  me: jest.fn()
+  me: jest.fn(),
+  verificarToken: jest.fn()
 };
 
-// Substitui o service original pelo mock
 jest.unstable_mockModule("./auth.service.js", () => ({
   default: authServiceMock
 }));
 
-// Importa as rotas depois do mock
 const { default: authRoutes } = await import("./auth.routes.js");
 
-// Importa o controller
-const { default: authController } = await import("./auth.controller.js");
-
-// Configuração do Express
 const app = express();
-
 app.use(express.json());
-
-// Rotas de autenticação
 app.use("/auth", authRoutes);
 
-// Rota auxiliar para testar o método me
-app.get("/auth/me", (req, res, next) => {
-  req.usuario = { id: "1" };
-
-  authController.me(req, res, next);
-});
-
-// Middleware de tratamento de erros
 app.use((error, req, res, next) => {
   res.status(error.status || 500).json({
     mensagem: error.message
@@ -49,18 +33,16 @@ describe("Testes das rotas de Auth", () => {
     jest.clearAllMocks();
   });
 
-  // POST /auth/register
-  test("Deve registrar um usuário", async () => {
+  test("Deve registrar um usuário com dados válidos", async () => {
     const dados = {
       nome: "João",
       email: "joao@email.com",
-      senha: "123456"
+      senha: "senhaSegura123"
     };
 
     const resultado = {
-      id: "1",
-      nome: "João",
-      email: "joao@email.com"
+      usuario: { id: USER_ID, nome: "João", email: "joao@email.com" },
+      token: "token-jwt"
     };
 
     authServiceMock.register.mockResolvedValue(resultado);
@@ -74,19 +56,24 @@ describe("Testes das rotas de Auth", () => {
     expect(authServiceMock.register).toHaveBeenCalledWith(dados);
   });
 
-  // POST /auth/login
+  test("Deve rejeitar registro com senha curta (400)", async () => {
+    const response = await request(app)
+      .post("/auth/register")
+      .send({ nome: "João", email: "joao@email.com", senha: "123" });
+
+    expect(response.status).toBe(400);
+    expect(authServiceMock.register).not.toHaveBeenCalled();
+  });
+
   test("Deve realizar login de um usuário", async () => {
     const dados = {
       email: "joao@email.com",
-      senha: "123456"
+      senha: "senhaSegura123"
     };
 
     const resultado = {
       token: "token-ficticio",
-      usuario: {
-        id: "1",
-        email: "joao@email.com"
-      }
+      usuario: { id: USER_ID, email: "joao@email.com" }
     };
 
     authServiceMock.login.mockResolvedValue(resultado);
@@ -100,22 +87,30 @@ describe("Testes das rotas de Auth", () => {
     expect(authServiceMock.login).toHaveBeenCalledWith(dados);
   });
 
-  // GET /auth/me
-  test("Deve retornar os dados do usuário autenticado", async () => {
+  test("Deve bloquear GET /auth/me sem token (401)", async () => {
+    const response = await request(app).get("/auth/me");
+
+    expect(response.status).toBe(401);
+    expect(authServiceMock.me).not.toHaveBeenCalled();
+  });
+
+  test("Deve retornar os dados do usuário autenticado em GET /auth/me", async () => {
     const usuario = {
-      id: "1",
+      id: USER_ID,
       nome: "João",
       email: "joao@email.com"
     };
 
+    authServiceMock.verificarToken.mockReturnValue({ sub: USER_ID });
     authServiceMock.me.mockResolvedValue(usuario);
 
     const response = await request(app)
-      .get("/auth/me");
+      .get("/auth/me")
+      .set("Authorization", "Bearer token-valido");
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ usuario });
-    expect(authServiceMock.me).toHaveBeenCalledWith("1");
+    expect(authServiceMock.me).toHaveBeenCalledWith(USER_ID);
   });
 
 });

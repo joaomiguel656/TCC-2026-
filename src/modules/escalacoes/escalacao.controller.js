@@ -1,11 +1,12 @@
-
 import escalacaoService from "./escalacao.service.js";
 
 class EscalacaoController {
 
   async getAll(req, res, next) {
     try {
-      const escalacoes = await escalacaoService.getAll();
+      const escalacoes = req.usuario?.id
+        ? await escalacaoService.getByUsuario(req.usuario.id)
+        : await escalacaoService.getAll();
 
       return res.status(200).json(escalacoes);
 
@@ -18,9 +19,22 @@ class EscalacaoController {
     try {
       const { id } = req.params;
 
-      const escalacao = await escalacaoService.getById(id);
+      const escalacao = await escalacaoService.getById(id, req.usuario?.id);
 
       return res.status(200).json(escalacao);
+
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getDetalhes(req, res, next) {
+    try {
+      const { id } = req.params;
+
+      const detalhes = await escalacaoService.getDetalhes(id, req.usuario?.id);
+
+      return res.status(200).json(detalhes);
 
     } catch (error) {
       next(error);
@@ -30,6 +44,12 @@ class EscalacaoController {
   async getByUsuario(req, res, next) {
     try {
       const { usuarioId } = req.params;
+
+      if (req.usuario?.id && req.usuario.id !== usuarioId) {
+        return res.status(403).json({
+          mensagem: "Você não tem permissão para ver as escalações de outro usuário."
+        });
+      }
 
       const escalacoes = await escalacaoService.getByUsuario(
         usuarioId
@@ -44,9 +64,18 @@ class EscalacaoController {
 
   async create(req, res, next) {
     try {
-      const novaEscalacao = await escalacaoService.create(
-        req.body
-      );
+      const body = req.body && typeof req.body === "object" ? { ...req.body } : req.body;
+
+      if (req.usuario?.id && body && typeof body === "object" && !Array.isArray(body)) {
+        if (body.usuarioId && body.usuarioId !== req.usuario.id) {
+          return res.status(403).json({
+            mensagem: "Não é permitido criar escalação para outro usuário."
+          });
+        }
+        body.usuarioId = req.usuario.id;
+      }
+
+      const novaEscalacao = await escalacaoService.create(body);
 
       return res.status(201).json({
         mensagem: "Escalação criada com sucesso!",
@@ -64,7 +93,8 @@ class EscalacaoController {
 
       const escalacaoAtualizada = await escalacaoService.update(
         id,
-        req.body
+        req.body,
+        req.usuario?.id
       );
 
       return res.status(200).json({
@@ -81,7 +111,7 @@ class EscalacaoController {
     try {
       const { id } = req.params;
 
-      await escalacaoService.delete(id);
+      await escalacaoService.delete(id, req.usuario?.id);
 
       return res.status(200).json({
         mensagem: "Escalação excluída com sucesso!"
@@ -92,22 +122,24 @@ class EscalacaoController {
     }
   }
 
-
   async finalizar(req, res, next) {
-  try {
-    const { id } = req.params;
+    try {
+      const { id } = req.params;
 
-    const escalacaoFinalizada = await escalacaoService.finalizar(id);
+      const escalacaoFinalizada = await escalacaoService.finalizar(
+        id,
+        req.usuario?.id
+      );
 
-    return res.status(200).json({
-      mensagem: "Escalação finalizada com sucesso!",
-      escalacao: escalacaoFinalizada
-    });
+      return res.status(200).json({
+        mensagem: "Escalação finalizada com sucesso!",
+        escalacao: escalacaoFinalizada
+      });
 
-  } catch (error) {
-    next(error);
+    } catch (error) {
+      next(error);
+    }
   }
-}
 }
 
 export default new EscalacaoController();

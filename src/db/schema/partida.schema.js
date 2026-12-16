@@ -86,6 +86,11 @@ import {
     check(
       "partida_rodada_check",
       sql`${table.rodada} > 0`
+    ),
+
+    check(
+      "partida_vencedor_valido",
+      sql`${table.vencedorId} IS NULL OR ${table.vencedorId} = ${table.participanteAId} OR ${table.vencedorId} = ${table.participanteBId}`
     )
   ]);
   

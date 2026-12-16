@@ -1,4 +1,3 @@
-
 import usuarioService from "./usuario.service.js";
 
 class UsuarioController {
@@ -45,6 +44,12 @@ class UsuarioController {
     try {
       const { id } = req.params;
 
+      if (req.usuario?.id && req.usuario.id !== id) {
+        return res.status(403).json({
+          mensagem: "Você só pode alterar o seu próprio perfil."
+        });
+      }
+
       const usuarioAtualizado = await usuarioService.update(
         id,
         req.body
@@ -63,6 +68,12 @@ class UsuarioController {
   async delete(req, res, next) {
     try {
       const { id } = req.params;
+
+      if (req.usuario?.id && req.usuario.id !== id) {
+        return res.status(403).json({
+          mensagem: "Você só pode excluir a sua própria conta."
+        });
+      }
 
       await usuarioService.delete(id);
 
